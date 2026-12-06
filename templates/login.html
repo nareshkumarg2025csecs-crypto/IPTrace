@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Administrator login{% endblock %}
+{% block content %}
+<section class="login-wrap"><div class="panel login-panel"><div class="eyebrow">RESTRICTED ACCESS</div><h1>Administrator sign in</h1><p class="muted">Visitor records are accessible only to the configured administrator.</p>
+  <form method="post" class="stack-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username<input name="username" autocomplete="username" required maxlength="120"></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
+    <button class="button primary" type="submit">Sign in <span aria-hidden="true">→</span></button>
+  </form>
+</div></section>
+{% endblock %}

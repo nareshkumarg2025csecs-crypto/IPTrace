@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Privacy notice{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="eyebrow">TRANSPARENCY</div><h1>Privacy notice</h1><p class="lead">What IPTrace processes, and when.</p></section>
+<section class="prose panel">
+  <h2>Before consent</h2><p>The server observes the source IP of your connection to serve the site and display the detected public IP. It does not perform a geolocation lookup or save a visitor record at this stage.</p>
+  <h2>After you agree</h2><p>IPTrace sends the observed IP to IPinfo to retrieve approximate network location and provider information. It then stores the public IP, IP version, country, region, city, ISP, organization, ASN, approximate coordinates, timezone, consent status, and timestamps in a private Firestore collection.</p>
+  <h2>Location accuracy</h2><p>IP geolocation is an estimate based on internet routing and provider data. It is not GPS, a device location, or a home/street address. Accuracy can vary significantly, especially with VPNs, mobile networks, and corporate gateways.</p>
+  <h2>Retention and access</h2><p>Records are configured to expire after {{ config.RETENTION_DAYS }} days. Only the authenticated administrator can view or delete records. Firestore client access is denied by security rules; credentials remain on the server.</p>
+  <h2>Map and lookup providers</h2><p>After consent, IPinfo receives the observed IP for the network lookup. Map pages load Leaflet from unpkg and request map tiles from OpenStreetMap; those providers receive ordinary browser network requests when a map is displayed.</p>
+  <h2>Your choice</h2><p>Continuing is optional. This learning project does not use browser fingerprints, GPS, passwords, hidden tracking, or Firebase Analytics.</p>
+</section>
+{% endblock %}

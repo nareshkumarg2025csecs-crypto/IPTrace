@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Network report{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">{% endblock %}
+{% block content %}
+<section class="page-heading"><div class="eyebrow">CONSENTED NETWORK REPORT</div><h1>Your connection <span>at a glance.</span></h1><p class="lead">IP-derived estimates only—not a GPS position or exact address.</p></section>
+<div class="report-grid">
+  <section class="panel map-panel"><div class="panel-title"><div><span class="eyebrow">APPROXIMATE LOCATION</span><h2>{{ record.city }}, {{ record.country }}</h2></div><span class="estimate-tag">ESTIMATE</span></div>
+    {% if record.latitude is not none and record.longitude is not none %}<div id="result-map" class="map" data-lat="{{ record.latitude }}" data-lng="{{ record.longitude }}"></div>{% else %}<div class="map-unavailable">Map coordinates are unavailable for this IP.</div>{% endif %}
+    <p class="map-caption">This marker represents an approximate IP geolocation estimate and may not identify your actual location.</p>
+  </section>
+  <section class="panel details-panel"><div class="panel-title"><div><span class="eyebrow">NETWORK DETAILS</span><h2>Lookup results</h2></div></div>
+    <dl class="details-list">
+      <div><dt>Public IP</dt><dd>{{ record.public_ip }}</dd></div><div><dt>IP version</dt><dd>{{ record.ip_version }}</dd></div>
+      <div><dt>Country / code</dt><dd>{{ record.country }}{% if record.country_code %} · {{ record.country_code }}{% endif %}</dd></div>
+      <div><dt>Region &amp; city</dt><dd>{{ record.region }}, {{ record.city }}</dd></div><div><dt>ISP</dt><dd>{{ record.isp }}</dd></div>
+      <div><dt>Organization</dt><dd>{{ record.organization }}</dd></div><div><dt>ASN</dt><dd>{{ record.asn }}</dd></div>
+      <div><dt>Timezone</dt><dd>{{ record.timezone }}</dd></div><div><dt>Location accuracy</dt><dd>{{ record.accuracy }}</dd></div>
+    </dl>
+    <a class="button secondary" href="{{ url_for('index') }}">Back to IPTrace</a>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="{{ url_for('static', filename='js/app.js') }}"></script>{% endblock %}

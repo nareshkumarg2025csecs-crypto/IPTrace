@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Administrator dashboard{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">{% endblock %}
+{% block content %}
+<section class="dashboard-heading"><div><div class="eyebrow">PRIVATE ADMINISTRATION</div><h1>Visitor intelligence</h1><p class="muted">Consented lookup records · approximate IP-derived locations</p></div>
+  <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button secondary small" type="submit">Sign out</button></form>
+</section>
+<section class="stats-grid">
+  <article class="stat-card"><span>Total consented visitors</span><strong>{{ total }}</strong><small>Saved lookups</small></article>
+  <article class="stat-card"><span>IPv4</span><strong>{{ ipv4 }}</strong><small>Address version</small></article>
+  <article class="stat-card"><span>IPv6</span><strong>{{ ipv6 }}</strong><small>Address version</small></article>
+  <article class="stat-card"><span>Countries</span><strong>{{ countries|length }}</strong><small>Represented in logs</small></article>
+</section>
+<section class="dashboard-columns">
+  <article class="panel"><div class="panel-title"><div><span class="eyebrow">DISTRIBUTION</span><h2>Countries</h2></div></div>
+    {% if countries %}<ul class="distribution">{% for name, count in countries[:8] %}<li><span>{{ name }}</span><strong>{{ count }}</strong></li>{% endfor %}</ul>{% else %}<p class="empty-state">No consented lookups yet.</p>{% endif %}
+  </article>
+  <article class="panel"><div class="panel-title"><div><span class="eyebrow">DISTRIBUTION</span><h2>Top cities</h2></div></div>
+    {% if cities %}<ul class="distribution">{% for name, count in cities %}<li><span>{{ name }}</span><strong>{{ count }}</strong></li>{% endfor %}</ul>{% else %}<p class="empty-state">No city data available.</p>{% endif %}
+  </article>
+</section>
+<section class="panel dashboard-map-panel"><div class="panel-title"><div><span class="eyebrow">IP-DERIVED ESTIMATES</span><h2>Approximate visitor locations</h2></div><span class="estimate-tag">NOT GPS</span></div><div id="admin-map" class="map" data-points="{{ map_points|tojson|forceescape }}"></div></section>
+<section class="panel records-panel">
+  <div class="records-heading"><div><span class="eyebrow">CONSENTED DATA</span><h2>Recent lookups</h2></div>
+    <form method="post" action="{{ url_for('delete_all') }}" onsubmit="return confirm('Permanently delete all visitor records?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button danger small" type="submit" {% if not total %}disabled{% endif %}>Delete all</button></form>
+  </div>
+  <form method="get" class="filters"><label class="search-field">Search<input name="q" value="{{ query }}" placeholder="IP, city, country, ISP..." maxlength="160"></label><label>Country<input name="country" value="{{ country_filter }}" placeholder="Country name" maxlength="80"></label><button class="button secondary small" type="submit">Filter</button><a class="clear-link" href="{{ url_for('dashboard') }}">Clear</a></form>
+  <div class="table-wrap"><table><thead><tr><th>IP address</th><th>Location</th><th>ISP / ASN</th><th>Type</th><th>Lookup time</th><th></th></tr></thead><tbody>
+  {% for record in records %}<tr><td class="mono">{{ record.public_ip }}</td><td>{{ record.city }}, {{ record.country }}</td><td>{{ record.isp }}<small>{{ record.asn }}</small></td><td>{{ record.ip_version }}</td><td>{% if record.timestamp %}{{ record.timestamp.strftime("%Y-%m-%d %H:%M UTC") }}{% else %}Unknown{% endif %}</td><td><form method="post" action="{{ url_for('delete_record', record_id=record.id) }}" onsubmit="return confirm('Delete this visitor record?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button" aria-label="Delete record" title="Delete record">×</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="empty-state">No records match this filter.</td></tr>{% endfor %}
+  </tbody></table></div><p class="table-note">Showing up to 200 matching recent records. Records expire automatically after {{ config.RETENTION_DAYS }} days.</p>
+</section>
+{% endblock %}
+{% block scripts %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="{{ url_for('static', filename='js/app.js') }}"></script>{% endblock %}

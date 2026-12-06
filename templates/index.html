@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Discover your network{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="pulse"></span> NETWORK INTELLIGENCE</div>
+    <h1>Know your connection.<br><span>Keep control.</span></h1>
+    <p class="lead">Explore the public network details visible to internet services—only when you choose to continue.</p>
+    <div class="ip-preview">
+      <div><span class="muted-label">SERVER-OBSERVED PUBLIC IP</span><strong>{{ public_ip or "Unavailable" }}</strong></div>
+      <span class="status-chip">{{ "Validated" if public_ip else "Not detected" }}</span>
+    </div>
+    <div class="privacy-card">
+      <span class="privacy-icon">◈</span>
+      <div><strong>Your choice comes first</strong><p>We detect your connection IP to show it here. Geolocation and saving a lookup happen only after you agree below. We do not collect browser fingerprints, GPS, or passwords.</p></div>
+    </div>
+    <form method="post" action="{{ url_for('lookup') }}" class="consent-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="consent-check"><input type="checkbox" name="consent" value="yes" required><span>I agree to an approximate IP geolocation lookup and to saving this lookup in the administrator's visitor log. <a href="{{ url_for('privacy') }}">Read the privacy notice</a>.</span></label>
+      <button class="button primary" type="submit" {% if not public_ip %}disabled{% endif %}>Agree &amp; analyze <span aria-hidden="true">→</span></button>
+    </form>
+  </div>
+  <aside class="hero-aside">
+    <div class="orbital"><div class="orbital-core">IP<span>TRACE</span></div><i class="orbit-dot"></i><i class="orbit-dot second"></i></div>
+    <div class="aside-note"><span class="mini-icon">⌖</span><p><strong>Approximate location</strong><br>IP-derived estimates can point to a city or ISP region. They are not GPS or a home address.</p></div>
+  </aside>
+</section>
+<section class="feature-grid">
+  <article class="feature-card"><span class="feature-number">01</span><h2>Public IP</h2><p>Observed by the server from your network connection. No IP entry form.</p></article>
+  <article class="feature-card"><span class="feature-number">02</span><h2>Network context</h2><p>Country, region, provider, ASN and an approximate map point.</p></article>
+  <article class="feature-card"><span class="feature-number">03</span><h2>Consent-led</h2><p>No lookup or persistent log until you explicitly opt in.</p></article>
+</section>
+{% endblock %}
