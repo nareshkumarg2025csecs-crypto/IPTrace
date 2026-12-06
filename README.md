@@ -68,6 +68,12 @@ See `.env.example` for all variables. `TRUSTED_PROXY_COUNT` defaults to `0`; the
 
 The application accepts only valid globally routable IPv4/IPv6 addresses for lookups. Local/private addresses are shown as unavailable rather than sent to a geolocation provider. An explicit consent POST is protected by CSRF and rate-limited. Admin routes require a password hash and use the signed, HTTP-only session cookie.
 
+### Render setup
+
+Deploy from the repository root (leave Render's **Root Directory** blank). Use `pip install -r requirements.txt` as the build command and `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4` as the start command. Set `COOKIE_SECURE=true` and configure the Firebase service-account secret file path in `GOOGLE_APPLICATION_CREDENTIALS`.
+
+Render runs the application behind its web-service proxy. Set `TRUSTED_PROXY_COUNT=1` for the standard single trusted proxy hop so `ProxyFix` can use the forwarded client address; verify the detected address after deploy. Do not parse or trust arbitrary forwarded headers yourself. If the IP remains unavailable, confirm Render's proxy hop behavior and the environment variable before increasing the count.
+
 ## Production deployment
 
 - Terminate HTTPS at a maintained load balancer/reverse proxy and set `COOKIE_SECURE=true`.

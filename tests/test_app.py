@@ -88,6 +88,7 @@ class IPTraceTests(unittest.TestCase):
     def test_private_and_invalid_addresses_are_not_accepted(self):
         response = self.client.get("/", environ_overrides={"REMOTE_ADDR": "192.168.1.5"})
         self.assertIn(b"Unavailable", response.data)
+        self.assertEqual(response.headers["Referrer-Policy"], "same-origin")
         response = self.client.get("/", environ_overrides={"REMOTE_ADDR": "2001:4860:4860::8888"})
         self.assertIn(b"2001:4860:4860::8888", response.data)
 
