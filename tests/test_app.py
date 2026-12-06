@@ -1,3 +1,4 @@
+import re
 import os
 import unittest
 from unittest.mock import patch
@@ -102,6 +103,32 @@ class IPTraceTests(unittest.TestCase):
         with patch("app.get_firestore_client") as firestore:
             firestore.return_value.collection.return_value.stream.return_value = []
             self.assertEqual(self.client.get("/admin").status_code, 200)
+
+    def test_https_admin_login_accepts_same_origin_referer(self):
+        app = create_app(
+            {
+                "TESTING": True,
+                "SECRET_KEY": "test-secret-key",
+                "SESSION_COOKIE_SECURE": True,
+                "ADMIN_USERNAME": "test-admin",
+                "ADMIN_PASSWORD_HASH": generate_password_hash("test-password"),
+                "RATELIMIT_ENABLED": False,
+            }
+        )
+        client = app.test_client()
+        login_page = client.get("/admin/login", base_url="https://localhost")
+        token = re.search(rb'name="csrf_token" value="([^"]+)"', login_page.data).group(1)
+        response = client.post(
+            "/admin/login",
+            base_url="https://localhost",
+            headers={"Referer": "https://localhost/admin/login"},
+            data={
+                "csrf_token": token.decode(),
+                "username": "test-admin",
+                "password": "test-password",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
 
 
 if __name__ == "__main__":
