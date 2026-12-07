@@ -62,9 +62,13 @@ The Firebase web configuration shared with this project is intended for Firebase
 
    Open `http://127.0.0.1:5000`. Do not use Flask's development server for production.
 
-## Configuration and proxy trust
+## Configuration and visitor IP detection
 
-See `.env.example` for all variables. `TRUSTED_PROXY_COUNT` defaults to `0`; then only the TCP peer address (`REMOTE_ADDR`) is used and incoming `X-Forwarded-For` is ignored. Behind a reverse proxy, set the count to the exact number of trusted proxies that overwrite/append the forwarded address chain, and configure the edge proxy to remove untrusted inbound forwarding headers. Never set it based on arbitrary client-provided headers. Restrict direct access to the Flask origin when using proxy trust.
+See `.env.example` for all variables. On Render, IPTrace accepts `CF-Connecting-IP` when the immediate TCP peer (`REMOTE_ADDR`) belongs to Cloudflare's published proxy networks, or is loopback while Render's automatically set `RENDER=true` environment marker is present. Render may forward public ingress requests to the app over loopback. In either case, the app validates both addresses with Python's `ipaddress` module and accepts only a globally routable visitor address. `X-Forwarded-For` is never used. Missing or invalid headers, non-public visitor addresses, and requests not arriving through a trusted ingress are rejected for IP detection; the home page shows the address as unavailable and a lookup cannot proceed. Rejected detection is logged without logging either IP address.
+
+The trusted ingress CIDRs are embedded in `app.py` from Cloudflare's published lists: [IPv4](https://www.cloudflare.com/ips-v4) and [IPv6](https://www.cloudflare.com/ips-v6). Review and update these lists if Cloudflare changes them; unknown peers fail closed. This check is intended for Render's Cloudflare-protected public ingress, not for arbitrary reverse proxies. Local development requests do not arrive from those ranges, so the IP appears as unavailable locally; that is expected.
+
+Visitor IP detection does not trigger geolocation or persistent logging by itself. A lookup and Firestore record are still created only after explicit consent.
 
 The application accepts only valid globally routable IPv4/IPv6 addresses for lookups. Local/private addresses are shown as unavailable rather than sent to a geolocation provider. An explicit consent POST is protected by CSRF and rate-limited. Admin routes require a password hash and use the signed, HTTP-only session cookie.
 
@@ -72,7 +76,7 @@ The application accepts only valid globally routable IPv4/IPv6 addresses for loo
 
 Deploy from the repository root (leave Render's **Root Directory** blank). Use `pip install -r requirements.txt` as the build command and `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4` as the start command. Set `COOKIE_SECURE=true` and configure the Firebase service-account secret file path in `GOOGLE_APPLICATION_CREDENTIALS`.
 
-Render runs the application behind its web-service proxy. Set `TRUSTED_PROXY_COUNT=1` for the standard single trusted proxy hop so `ProxyFix` can use the forwarded client address; verify the detected address after deploy. Do not parse or trust arbitrary forwarded headers yourself. If the IP remains unavailable, confirm Render's proxy hop behavior and the environment variable before increasing the count.
+No `TRUSTED_PROXY_COUNT` setting is required. Deploy normally; Render sets `RENDER=true` automatically. The app allows Render's local loopback proxy only in that environment, and still requires a valid `CF-Connecting-IP`. It also accepts connections arriving directly from Cloudflare's published ingress networks. After deploy, load the home page and compare its displayed IP with an IP-check service from the same network. If it shows "Unavailable", check Render logs for a `Client IP detection rejected` warning and confirm that the header is being supplied; do not fall back to trusting `X-Forwarded-For`.
 
 ## Production deployment
 

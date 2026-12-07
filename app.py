@@ -12,7 +12,6 @@ from flask_wtf.csrf import CSRFProtect
 from google.auth.exceptions import GoogleAuthError
 from google.api_core.exceptions import GoogleAPIError
 import requests
-from werkzeug.middleware.proxy_fix import ProxyFix
 
 from firebase_config import get_firestore_client
 from geolocation import lookup_ip
@@ -20,6 +19,33 @@ from geolocation import lookup_ip
 load_dotenv()
 csrf = CSRFProtect()
 limiter = Limiter(key_func=get_remote_address, default_limits=["120 per hour"])
+_TRUSTED_RENDER_INGRESS_NETWORKS = tuple(
+    ipaddress.ip_network(cidr)
+    for cidr in (
+        "173.245.48.0/20",
+        "103.21.244.0/22",
+        "103.22.200.0/22",
+        "103.31.4.0/22",
+        "141.101.64.0/18",
+        "108.162.192.0/18",
+        "190.93.240.0/20",
+        "188.114.96.0/20",
+        "197.234.240.0/22",
+        "198.41.128.0/17",
+        "162.158.0.0/15",
+        "104.16.0.0/13",
+        "104.24.0.0/14",
+        "172.64.0.0/13",
+        "131.0.72.0/22",
+        "2400:cb00::/32",
+        "2606:4700::/32",
+        "2803:f800::/32",
+        "2405:b500::/32",
+        "2405:8100::/32",
+        "2a06:98c0::/29",
+        "2c0f:f248::/32",
+    )
+)
 
 
 def create_app(test_config=None):
@@ -30,7 +56,7 @@ def create_app(test_config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "true").lower() == "true",
         WTF_CSRF_TIME_LIMIT=3600,
-        TRUSTED_PROXY_COUNT=int(os.getenv("TRUSTED_PROXY_COUNT", "0")),
+        RENDER_ENVIRONMENT=os.getenv("RENDER", "").lower() == "true",
         FIRESTORE_PROJECT_ID=os.getenv("FIREBASE_PROJECT_ID", "fetch-1e487"),
         ADMIN_USERNAME=os.getenv("ADMIN_USERNAME", "admin"),
         ADMIN_PASSWORD_HASH=os.getenv("ADMIN_PASSWORD_HASH", ""),
@@ -43,32 +69,41 @@ def create_app(test_config=None):
         raise RuntimeError("FLASK_SECRET_KEY must be configured with a long random value.")
     if app.config["RETENTION_DAYS"] < 1:
         raise ValueError("RETENTION_DAYS must be at least 1.")
-    if app.config["TRUSTED_PROXY_COUNT"] < 0:
-        raise ValueError("TRUSTED_PROXY_COUNT cannot be negative.")
-    if app.config["TRUSTED_PROXY_COUNT"] > 0:
-        app.wsgi_app = ProxyFix(
-            app.wsgi_app,
-            x_for=app.config["TRUSTED_PROXY_COUNT"],
-            x_proto=app.config["TRUSTED_PROXY_COUNT"],
-            x_host=0,
-            x_port=0,
-            x_prefix=0,
-        )
 
     csrf.init_app(app)
     limiter.init_app(app)
 
     def observed_ip():
-        raw_ip = request.remote_addr
-        if not raw_ip:
+        raw_peer_ip = request.remote_addr
+        if not raw_peer_ip:
+            app.logger.warning("Client IP detection rejected: request has no peer address.")
             return None
         try:
-            address = ipaddress.ip_address(raw_ip.strip())
+            peer_address = ipaddress.ip_address(raw_peer_ip.strip())
         except ValueError:
+            app.logger.warning("Client IP detection rejected: request peer address is invalid.")
             return None
-        if not address.is_global:
+        trusted_cloudflare_peer = any(
+            peer_address in network for network in _TRUSTED_RENDER_INGRESS_NETWORKS
+        )
+        trusted_render_local_proxy = app.config["RENDER_ENVIRONMENT"] and peer_address.is_loopback
+        if not trusted_cloudflare_peer and not trusted_render_local_proxy:
+            app.logger.warning("Client IP detection rejected: request did not arrive through trusted ingress.")
             return None
-        return str(address)
+
+        raw_client_ip = request.headers.get("CF-Connecting-IP", "").strip()
+        if not raw_client_ip:
+            app.logger.warning("Client IP detection rejected: trusted ingress omitted CF-Connecting-IP.")
+            return None
+        try:
+            client_address = ipaddress.ip_address(raw_client_ip)
+        except ValueError:
+            app.logger.warning("Client IP detection rejected: CF-Connecting-IP is invalid.")
+            return None
+        if not client_address.is_global:
+            app.logger.warning("Client IP detection rejected: CF-Connecting-IP is not globally routable.")
+            return None
+        return str(client_address)
 
     def database():
         return get_firestore_client(app.config["FIRESTORE_PROJECT_ID"])
